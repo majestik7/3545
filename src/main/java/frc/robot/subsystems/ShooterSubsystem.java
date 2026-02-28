@@ -44,7 +44,7 @@ public class ShooterSubsystem extends SubsystemBase
 {
   // TODO: Add detailed comments explaining the example, similar to the ExponentiallyProfiledArmSubsystem
 
-  private final SparkMax                   armMotor    = new SparkMax(21, MotorType.kBrushless);
+  private final SparkMax                   armMotor    = new SparkMax(31, MotorType.kBrushless);
   //  private final SmartMotorControllerTelemetryConfig motorTelemetryConfig = new SmartMotorControllerTelemetryConfig()
 //          .withMechanismPosition()
 //          .withRotorPosition()
@@ -58,14 +58,14 @@ public class ShooterSubsystem extends SubsystemBase
       .withTelemetry("ShooterMotor", TelemetryVerbosity.HIGH)
 //      .withSpecificTelemetry("ArmMotor", motorTelemetryConfig)
       .withStatorCurrentLimit(Amps.of(40))
-//      .withVoltageCompensation(Volts.of(12))
+      .withVoltageCompensation(Volts.of(12))
       .withMotorInverted(false)
       .withClosedLoopRampRate(Seconds.of(0.25))
       .withOpenLoopRampRate(Seconds.of(0.25))
-      .withFeedforward(new SimpleMotorFeedforward(0.27937, 0.089836, 0.014557))
-      .withSimFeedforward(new SimpleMotorFeedforward(0.27937, 0.089836, 0.014557))
+      //.withFeedforward(new SimpleMotorFeedforward(0.27937, 0.089836, 0.014557))
+      //.withSimFeedforward(new SimpleMotorFeedforward(0.27937, 0.089836, 0.014557))
       .withControlMode(ControlMode.CLOSED_LOOP);
-  private final SmartMotorController       motor       = new SparkWrapper(armMotor, DCMotor.getNEO(22), motorConfig);
+  private final SmartMotorController       motor       = new SparkWrapper(armMotor, DCMotor.getNEO(2), motorConfig);
 
   private final FlyWheelConfig shooterConfig = new FlyWheelConfig(motor)
       .withDiameter(Inches.of(4))
