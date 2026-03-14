@@ -70,12 +70,12 @@ public class RobotContainer {
 
 //  NamedCommands.registerCommand("SpinUpShooter", shooter.setDutyCycle(1));
 //  NamedCommands.registerCommand("StopShooter", shooter.setDutyCycle(0));
-  // NamedCommands.registerCommand("ShootAndIntake", 
-  //   Commands.parallel(
-  //     shooter.setDutyCycle(1),
-  //     intake.setDutyCycle(-1)
-  //   ).withTimeout(2.0) // Stops after 2 seconds
-  // );
+  NamedCommands.registerCommand("ShootAndIntake", 
+    Commands.parallel(
+      shooter.setDutyCycle(1),
+      intake.setDutyCycle(-1)
+    ).withTimeout(2.0) // Stops after 2 seconds
+  );
   
 
   // NamedCommands.registerCommand("lockOn",

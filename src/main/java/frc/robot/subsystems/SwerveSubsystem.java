@@ -60,8 +60,8 @@ SwerveDrive  swerveDrive;
 
                                                                                                //Red is 13 x, 4 y
                                                                                                //Blue 4x, 4y
-                                                                             Rotation2d.fromDegrees(180)));
-                                                                             //Red, 180 degree offset, Blue 0 degree offset
+                                                                             Rotation2d.fromDegrees(0)));
+                                                                             //Red, 0 degree offset, Blue 180 degree offset
 
       // Alternative method if you don't want to supply the conversion factor via JSON files.
       // swerveDrive = new SwerveParser(directory).createSwerveDrive(maximumSpeed, angleConversionFactor, driveConversionFactor);
@@ -247,13 +247,13 @@ SwerveDrive  swerveDrive;
     return dist;
   }
 
-  public Command driveBackwards()
-  {
-    return run(() -> {
-      swerveDrive.drive(new Translation2d(1, 0), 0, false, false);
-    })
+  // public Command driveBackwards()
+  // {
+  //   return run(() -> {
+  //     swerveDrive.drive(new Translation2d(1, 0), 0, false, false);
+  //   })
 
-        .finallyDo(() -> swerveDrive.drive(new Translation2d(0, 0), 0, false, false));
-  }
+  //       .finallyDo(() -> swerveDrive.drive(new Translation2d(0, 0), 0, false, false));
+  // }
 }
 
