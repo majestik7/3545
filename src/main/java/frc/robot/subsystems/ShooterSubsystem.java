@@ -44,7 +44,7 @@ public class ShooterSubsystem extends SubsystemBase
 {
   // TODO: Add detailed comments explaining the example, similar to the ExponentiallyProfiledArmSubsystem
 
-  private final SparkMax                   armMotor    = new SparkMax(31, MotorType.kBrushless);
+  private final SparkMax                   armMotor    = new SparkMax(31, MotorType.kBrushed);
   //  private final SmartMotorControllerTelemetryConfig motorTelemetryConfig = new SmartMotorControllerTelemetryConfig()
 //          .withMechanismPosition()
 //          .withRotorPosition()
@@ -88,6 +88,16 @@ public class ShooterSubsystem extends SubsystemBase
   public Command setDutyCycle(Supplier<Double> dutyCycle) {return shooter.set(dutyCycle);}
 
   public Command sysId() {return shooter.sysId(Volts.of(10), Volts.of(1).per(Second), Seconds.of(5));}
+
+  public void setVelocitySetpoint(AngularVelocity velocity)
+  {
+    shooter.setMechanismVelocitySetpoint(velocity);
+  }
+
+  public void setDutyCycleSetpoint(double dutyCycle)
+  {
+    shooter.setDutyCycleSetpoint(dutyCycle);
+  }
 
   @Override
   public void periodic() {

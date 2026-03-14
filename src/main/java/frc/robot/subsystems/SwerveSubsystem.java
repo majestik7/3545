@@ -6,25 +6,43 @@ package frc.robot.subsystems;
 
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.AllianceFlipUtil;
 import frc.robot.Constants;
-
+import com.pathplanner.lib.commands.PathPlannerAuto;
 import java.io.File;
 import java.util.function.Supplier;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.config.PIDConstants;
+import com.pathplanner.lib.config.RobotConfig;
+import com.pathplanner.lib.controllers.PPHolonomicDriveController;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Filesystem;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import swervelib.parser.SwerveParser;
+import swervelib.telemetry.SwerveDriveTelemetry;
+import swervelib.telemetry.SwerveDriveTelemetry.TelemetryVerbosity;
 import swervelib.SwerveDrive;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.util.Units;
+import frc.robot.LimelightHelpers;
 
 import static edu.wpi.first.units.Units.Meter;
 
 public class SwerveSubsystem extends SubsystemBase {
   /** Creates a new ExampleSubsystem. */
+private boolean isAimingMode = false;
+private final PIDController aimPID = new PIDController(0.01, 0, 0.001);
+
+public void setAimingMode(boolean enabled) {
+  this.isAimingMode = enabled;
   
+}
   
 File directory = new File(Filesystem.getDeployDirectory(),"swerve");
 SwerveDrive  swerveDrive;
@@ -34,23 +52,27 @@ SwerveDrive  swerveDrive;
 
   try
     {
+      SwerveDriveTelemetry.verbosity = TelemetryVerbosity.HIGH;
+
       swerveDrive = new SwerveParser(directory).createSwerveDrive(Constants.MAX_SPEED,
-                                                                  new Pose2d(new Translation2d(Meter.of(1),
+                                                                  new Pose2d(new Translation2d(Meter.of(13),
                                                                                                Meter.of(4)),
-                                                                             Rotation2d.fromDegrees(0)));
+
+                                                                                               //Red is 13 x, 4 y
+                                                                                               //Blue 4x, 4y
+                                                                             Rotation2d.fromDegrees(180)));
+                                                                             //Red, 180 degree offset, Blue 0 degree offset
+
       // Alternative method if you don't want to supply the conversion factor via JSON files.
       // swerveDrive = new SwerveParser(directory).createSwerveDrive(maximumSpeed, angleConversionFactor, driveConversionFactor);
     } catch (Exception e)
     {
       throw new RuntimeException(e);
     }
+    setupPathPlanner();
 
-  /**
-   * Example command factory method.
-   *
-   * @return a command
-   */
   }
+  
 
   public Command exampleMethodCommand() {
     // Inline construction of command goes here.
@@ -86,12 +108,152 @@ SwerveDrive  swerveDrive;
   }
 
   public void driveFieldOriented(ChassisSpeeds velocity){
+    if (isAimingMode) {
+      var results = LimelightHelpers.getLatestResults("");
+      if (results.valid)
+        for (var target : results.targets_Fiducials) {
+          if (target.fiducialID == 26) {
+            velocity.omegaRadiansPerSecond = aimPID.calculate(target.tx, 0);
+            break;
+        }
+      }
+    }
     swerveDrive.driveFieldOriented(velocity);
   }
 
   public Command driveFieldOriented(Supplier<ChassisSpeeds> velocity){
     return run(() -> {
-      swerveDrive.driveFieldOriented(velocity.get());
+      driveFieldOriented(velocity.get());
     });
   }
+
+  public void driveFieldOrientedSetpoint(ChassisSpeeds speeds)
+  {
+    swerveDrive.driveFieldOriented(speeds);
+  }
+
+
+    public void setupPathPlanner()
+  {
+    // Load the RobotConfig from the GUI settings. You should probably
+    // store this in your Constants file
+    RobotConfig config;
+    try
+    {
+      config = RobotConfig.fromGUISettings();
+
+      final boolean enableFeedforward = true;
+      // Configure AutoBuilder last
+      AutoBuilder.configure(
+          swerveDrive::getPose,
+          // Robot pose supplier
+          swerveDrive::resetOdometry,
+          // Method to reset odometry (will be called if your auto has a starting pose)
+          swerveDrive::getRobotVelocity,
+          // ChassisSpeeds supplier. MUST BE ROBOT RELATIVE
+          (speedsRobotRelative, moduleFeedForwards) -> {
+            if (enableFeedforward)
+            {
+              swerveDrive.drive(
+                  speedsRobotRelative,
+                  swerveDrive.kinematics.toSwerveModuleStates(speedsRobotRelative),
+                  moduleFeedForwards.linearForces()
+                               );
+            } else
+            {
+              swerveDrive.setChassisSpeeds(speedsRobotRelative);
+            }
+          },
+          // Method that will drive the robot given ROBOT RELATIVE ChassisSpeeds. Also optionally outputs individual module feedforwards
+          new PPHolonomicDriveController(
+              // PPHolonomicController is the built in path following controller for holonomic drive trains
+              new PIDConstants(5.0, 0.0, 0.0),
+              // Translation PID constants
+              new PIDConstants(5.0, 0.0, 0.0)
+              // Rotation PID constants
+          ),
+          config,
+          // The robot configuration
+          () -> {
+            // Boolean supplier that controls when the path will be mirrored for the red alliance
+            // This will flip the path being followed to the red side of the field.
+            // THE ORIGIN WILL REMAIN ON THE BLUE SIDE
+
+            var alliance = DriverStation.getAlliance();
+            if (alliance.isPresent())
+            {
+              return alliance.get() == DriverStation.Alliance.Red;
+            }
+            return false;
+          },
+          this
+          // Reference to this subsystem to set requirements
+                           );
+
+    } catch (Exception e)
+    {
+      // Handle exception as needed
+      e.printStackTrace();
+    }
+  }
+  public Command getAutonomousCommand(String pathName)
+  {
+    // Create a path following command using AutoBuilder. This will also trigger event markers.
+    return new PathPlannerAuto(pathName);
+  }
+  public Command driveForwards()
+  {
+    return run(() -> {
+      swerveDrive.drive(new Translation2d(1, 0), 0, false, false);
+    })
+        .finallyDo(() -> swerveDrive.drive(new Translation2d(0, 0), 0, false, false));
+  }
+
+    /**
+   * Gets the current pose (position and rotation) of the robot, as reported by odometry.
+   *
+   * @return The robot's pose
+   */
+  public Pose2d getPose()
+  {
+    return swerveDrive.getPose();
+  }
+
+  public Supplier<Pose2d> getPoseSupplier()
+  {
+    return () -> swerveDrive.getPose();
+  }
+
+
+  
+   /**
+   * Get the distance to the hub in meters
+   *
+   * @return Distance to hub in meters.
+   */
+  public Double distanceToHub()
+  {
+    // p = robot position, h = hub position, d = desired distance (midRange)
+    Translation2d p = getPose().getTranslation();
+    Translation2d h = AllianceFlipUtil.apply(Constants.Hub.getTranslation());
+
+    // vector from hub to robot: v = p - h
+    Translation2d v = p.minus(h);
+
+    // distance ||v||
+    double dist = Math.hypot(v.getX(), v.getY());
+
+    SmartDashboard.putNumber("AutoShootRPM/distance/meters", dist);
+    return dist;
+  }
+
+  public Command driveBackwards()
+  {
+    return run(() -> {
+      swerveDrive.drive(new Translation2d(1, 0), 0, false, false);
+    })
+
+        .finallyDo(() -> swerveDrive.drive(new Translation2d(0, 0), 0, false, false));
+  }
 }
+
